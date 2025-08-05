@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Chat IA - ChatGPT</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .btn-container {
+            display: flex;
+            gap: 40px;
+        }
+        .chat-btn {
+            width: 80px;
+            height: 80px;
+            border: none;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: box-shadow 0.2s;
+        }
+        .chat-btn:hover {
+            box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+        }
+        .chat-icon {
+            width: 48px;
+            height: 48px;
+        }
+        .chat-window {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 350px;
+            height: 500px;
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+            display: flex;
+            flex-direction: column;
+            z-index: 1000;
+            overflow: hidden;
+        }
+        .chat-header {
+            background: #ececec;
+            padding: 16px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .chat-messages {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+            background: #fafafa;
+        }
+        .chat-input-area {
+            display: flex;
+            padding: 12px;
+            border-top: 1px solid #eee;
+            background: #f5f5f5;
+        }
+        .chat-input {
+            flex: 1;
+            padding: 8px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            font-size: 16px;
+        }
+        .send-btn {
+            margin-left: 8px;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 8px;
+            background: #4f46e5;
+            color: #fff;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        .msg-user {
+            text-align: right;
+            margin-bottom: 8px;
+        }
+        .msg-ai {
+            text-align: left;
+            margin-bottom: 8px;
+        }
+        .msg-bubble {
+            display: inline-block;
+            padding: 8px 12px;
+            border-radius: 12px;
+            background: #e0e7ff;
+            margin: 2px 0;
+            max-width: 80%;
+        }
+        .msg-bubble.ai {
+            background: #fce7f3;
+        }
+        .loading-indicator {
+            display: inline-block;
+            margin-left: 5px;
+            font-size: 1.2em;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 0.5; }
+            50% { opacity: 1; }
+            100% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+    <div class="btn-container">
+        <button class="chat-btn" id="chatgpt-btn" title="ChatGPT">
+            <svg class="chat-icon" viewBox="0 0 48 48">
+                <circle cx="24" cy="24" r="22" fill="#10a37f"/>
+                <text x="24" y="30" text-anchor="middle" font-size="18" fill="#fff" font-family="Arial">GPT</text>
+            </svg>
+        </button>
+    </div>
+
+    <div class="chat-window" id="chatgpt-window" style="display:none;">
+        <div class="chat-header">
+            <span>ChatGPT</span>
+            <button class="close-btn" onclick="closeChat('chatgpt-window')">&times;</button>
+        </div>
+        <div class="chat-messages" id="chatgpt-messages"></div>
+        <form class="chat-input-area" onsubmit="sendMessage(event)">
+            <input type="text" class="chat-input" id="chatgpt-input" placeholder="Digite sua pergunta..." autocomplete="off" />
+            <button class="send-btn" type="submit">Enviar</button>
+        </form>
+    </div>
+
+    <script>
+        const CHATGPT_BACKEND_URL = 'http://localhost:5000/api/chatgpt/send';
+
+        document.getElementById('chatgpt-btn').onclick = () => {
+            document.getElementById('chatgpt-window').style.display = 'flex';
+        };
+
+        function closeChat(windowId) {
+            document.getElementById(windowId).style.display = 'none';
+        }
+
+        function addMessage(messagesContainer, sender, text) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = sender === 'user' ? 'msg-user' : 'msg-ai';
+            msgDiv.innerHTML = `<span class="msg-bubble ${sender === 'user' ? '' : 'ai'}">${text}</span>`;
+            messagesContainer.appendChild(msgDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        async function sendMessage(event) {
+            event.preventDefault();
+            const input = document.getElementById('chatgpt-input');
+            const messagesContainer = document.getElementById('chatgpt-messages');
+            const userMsg = input.value.trim();
+            if (!userMsg) return;
+
+            addMessage(messagesContainer, 'user', userMsg);
+            input.value = '';
+
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'msg-ai loading-message';
+            loadingDiv.innerHTML = `<span class="msg-bubble ai">Digitando<span class="loading-indicator">...</span></span>`;
+            messagesContainer.appendChild(loadingDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+            try {
+                const response = await fetch(CHATGPT_BACKEND_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: userMsg
+                    }),
+                });
+
+                const data = await response.json();
+                addMessage(messagesContainer, 'chatgpt', data.reply || "Sem resposta.");
+            } catch (error) {
+                console.error('Erro:', error);
+                addMessage(messagesContainer, 'chatgpt', `Erro: ${error.message}`);
+            } finally {
+                const loading = messagesContainer.querySelector('.loading-message');
+                if (loading) loading.remove();
+                messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            }
+        }
+    </script>
+</body>
+</html>
